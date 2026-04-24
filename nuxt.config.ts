@@ -1,6 +1,7 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-04-22',
   modules: ['@nuxtjs/tailwindcss'],
+  ssr: false,
 
   app: {
     head: {

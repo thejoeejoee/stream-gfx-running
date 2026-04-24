@@ -3,7 +3,7 @@ import type { Command } from '~/types/protocol'
 
 const route = useRoute()
 const roomId = (route.query.room as string) || ''
-const hasRoom = computed(() => !!route.query.room)
+const hasRoom = !!route.query.room
 
 const { connectionState, sendCommand, onPeerJoin } = useRoom(roomId)
 
