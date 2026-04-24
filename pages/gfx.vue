@@ -1,19 +1,21 @@
 <script setup lang="ts">
-const runner = {
-  name: 'Josef Kolář',
-  nationality: '🇨🇿',
-  age: 28,
+const runner = reactive({
+  name: '',
+  nationality: '',
+  age: 0,
   pictureUrl: '',
-}
+})
 
-const ticker = {
-  text: 'KM 32 — On pace for sub-3:00 marathon — Current split 4:15/km — Weather: 18°C partly cloudy',
-  visible: true,
-}
+const ticker = reactive({
+  text: '',
+  visible: false,
+})
 
-const runnerVisible = true
+const runnerVisible = ref(false)
 
-const timerStartedAt = Date.now() - (1 * 60 * 60 + 42 * 60 + 17) * 1000
+const timerStartedAt = ref<number | null>(null)
+const timerRunning = ref(false)
+const timerFrozenElapsed = ref(0)
 const timerText = ref('0:00:00')
 
 function formatTime(ms: number): string {
@@ -28,7 +30,13 @@ let tickInterval: ReturnType<typeof setInterval> | null = null
 
 onMounted(() => {
   tickInterval = setInterval(() => {
-    timerText.value = formatTime(Date.now() - timerStartedAt)
+    if (timerRunning.value && timerStartedAt.value !== null) {
+      timerText.value = formatTime(Date.now() - timerStartedAt.value)
+    } else if (!timerRunning.value && timerFrozenElapsed.value > 0) {
+      timerText.value = formatTime(timerFrozenElapsed.value)
+    } else {
+      timerText.value = formatTime(0)
+    }
   }, 100)
 })
 
@@ -51,7 +59,7 @@ onUnmounted(() => {
     <Transition name="slide-left">
       <div v-if="runnerVisible" class="runner-card">
         <img
-          src="https://images.unsplash.com/photo-1504257432389-52343af06ae3?w=300&h=400&fit=crop&crop=face&q=80"
+          :src="runner.pictureUrl"
           alt=""
           class="runner-card-photo"
         >
