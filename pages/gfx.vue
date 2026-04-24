@@ -46,11 +46,11 @@ onUnmounted(() => {
 
 // === WebRTC Command Receiver ===
 const route = useRoute()
-const roomId = route.query.room as string | undefined
+const roomId = (route.query.room as string) || ''
+
+const { onCommand, sendAck } = useRoom(roomId)
 
 if (roomId) {
-  const { onCommand, sendAck } = useRoom(roomId)
-
   onCommand((command, messageId, _peerId) => {
     switch (command.action) {
       case 'runner:update':

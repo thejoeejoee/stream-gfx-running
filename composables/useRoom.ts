@@ -39,7 +39,7 @@ type UseRoomResult = {
 }
 
 export function useRoom(roomId: string): UseRoomResult {
-  const connectionState = ref<ConnectionState>('connecting')
+  const connectionState = ref<ConnectionState>(roomId ? 'connecting' : 'idle')
   const pendingAcks = ref(new Map<string, PendingAck>())
 
   const commandHandlers = new Set<CommandHandler>()
@@ -78,7 +78,7 @@ export function useRoom(roomId: string): UseRoomResult {
   }
 
   const initializeRoom = async () => {
-    if (!import.meta.client || initialized || left) {
+    if (!import.meta.client || initialized || left || !roomId) {
       return
     }
 

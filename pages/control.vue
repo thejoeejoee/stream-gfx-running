@@ -3,18 +3,9 @@ import type { Command } from '~/types/protocol'
 
 const route = useRoute()
 const roomId = (route.query.room as string) || ''
-const hasRoom = !!route.query.room
+const hasRoom = computed(() => !!route.query.room)
 
-let connectionState = ref<'idle' | 'connecting' | 'connected' | 'disconnected'>('idle')
-let sendCommand: (cmd: Command) => string = () => ''
-let onPeerJoin: (handler: (peerId: string) => void) => void = () => {}
-
-if (hasRoom) {
-  const room = useRoom(roomId)
-  connectionState = room.connectionState
-  sendCommand = room.sendCommand
-  onPeerJoin = room.onPeerJoin
-}
+const { connectionState, sendCommand, onPeerJoin } = useRoom(roomId)
 
 const runner = reactive({
   name: '',
