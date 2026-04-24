@@ -1,0 +1,14 @@
+# Nuxt
+.nuxt/
+.output/
+dist/
+
+# Dependencies
+node_modules/
+
+# Dev reference images
+dev/
+
+# Misc
+.DS_Store
+*.log
