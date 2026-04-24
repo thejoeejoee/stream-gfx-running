@@ -1,4 +1,21 @@
 <script setup lang="ts">
+import type { Command } from '~/types/protocol'
+
+const route = useRoute()
+const roomId = (route.query.room as string) || ''
+const hasRoom = !!route.query.room
+
+let connectionState = ref<'idle' | 'connecting' | 'connected' | 'disconnected'>('idle')
+let sendCommand: (cmd: Command) => string = () => ''
+let onPeerJoin: (handler: (peerId: string) => void) => void = () => {}
+
+if (hasRoom) {
+  const room = useRoom(roomId)
+  connectionState = room.connectionState
+  sendCommand = room.sendCommand
+  onPeerJoin = room.onPeerJoin
+}
+
 const runner = reactive({
   name: '',
   nationality: '',
@@ -16,11 +33,141 @@ const timer = reactive({
 })
 
 const runnerVisible = ref(false)
+
+// Timer tracking
+const timerStartedAt = ref<number | null>(null)
+const timerText = ref('0:00:00')
+
+function formatTime(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000)
+  const h = Math.floor(totalSeconds / 3600)
+  const m = Math.floor((totalSeconds % 3600) / 60)
+  const s = totalSeconds % 60
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+let tickInterval: ReturnType<typeof setInterval> | null = null
+onMounted(() => {
+  tickInterval = setInterval(() => {
+    if (timer.running && timerStartedAt.value !== null) {
+      timerText.value = formatTime(Date.now() - timerStartedAt.value)
+    }
+  }, 100)
+})
+onUnmounted(() => {
+  if (tickInterval) clearInterval(tickInterval)
+})
+
+// Debounce helper
+function makeDebounced(fn: () => void, delay: number) {
+  let handle: ReturnType<typeof setTimeout> | null = null
+  return () => {
+    if (handle) clearTimeout(handle)
+    handle = setTimeout(fn, delay)
+  }
+}
+
+// Watchers — runner (deep, 300ms debounce)
+const sendRunnerUpdate = makeDebounced(() => {
+  sendCommand({
+    action: 'runner:update',
+    name: runner.name,
+    nationality: runner.nationality,
+    age: runner.age ? Number(runner.age) : undefined,
+    pictureUrl: runner.pictureUrl,
+  })
+}, 300)
+watch(runner, sendRunnerUpdate, { deep: true })
+
+// runnerVisible — immediate (no debounce)
+watch(runnerVisible, (visible) => {
+  sendCommand({ action: 'runner:visible', visible })
+})
+
+// timer.running — immediate with skipNextTimerWatch flag
+const skipNextTimerWatch = ref(false)
+watch(() => timer.running, (running) => {
+  if (skipNextTimerWatch.value) {
+    skipNextTimerWatch.value = false
+    return
+  }
+  if (running) {
+    timerStartedAt.value = Date.now()
+    sendCommand({ action: 'timer:start', startedAt: timerStartedAt.value })
+  } else {
+    const elapsed = timerStartedAt.value ? Date.now() - timerStartedAt.value : 0
+    sendCommand({ action: 'timer:stop', elapsed })
+    timerStartedAt.value = null
+  }
+})
+
+// ticker.text — 300ms debounce
+const sendTickerUpdate = makeDebounced(() => {
+  sendCommand({ action: 'ticker:update', text: ticker.text })
+}, 300)
+watch(() => ticker.text, sendTickerUpdate)
+
+// ticker.visible — immediate (no debounce)
+watch(() => ticker.visible, (visible) => {
+  sendCommand({ action: 'ticker:visible', visible })
+})
+
+// Reset timer
+function resetTimer() {
+  skipNextTimerWatch.value = true
+  timer.running = false
+  timerStartedAt.value = null
+  timerText.value = '0:00:00'
+  sendCommand({ action: 'timer:reset' })
+}
+
+// Initial sync on peer join
+onPeerJoin(() => {
+  sendCommand({
+    action: 'state:full',
+    runner: {
+      name: runner.name,
+      nationality: runner.nationality,
+      age: Number(runner.age),
+      pictureUrl: runner.pictureUrl,
+    },
+    runnerVisible: runnerVisible.value,
+    timer: {
+      running: timer.running,
+      startedAt: timerStartedAt.value,
+      frozenElapsed: 0,
+    },
+    ticker: {
+      text: ticker.text,
+      visible: ticker.visible,
+    },
+  })
+})
 </script>
 
 <template>
   <div class="min-h-screen bg-gray-950 text-white p-8">
     <h1 class="text-2xl font-bold mb-8">GFX Control</h1>
+
+    <!-- Missing room param error -->
+    <div v-if="!hasRoom" class="mb-4 px-3 py-2 rounded bg-red-900 text-red-200 text-sm">
+      Add ?room=xyz to URL to connect
+    </div>
+
+    <!-- Connection badge -->
+    <div v-else class="mb-4 flex items-center gap-2 text-sm">
+      <span
+        class="w-2.5 h-2.5 rounded-full"
+        :class="{
+          'bg-yellow-400': connectionState === 'connecting' || connectionState === 'idle',
+          'bg-green-400': connectionState === 'connected',
+          'bg-red-500': connectionState === 'disconnected',
+        }"
+      />
+      <span class="text-gray-300">
+        {{ connectionState === 'connected' ? 'Connected' : connectionState === 'disconnected' ? 'Disconnected' : 'Connecting…' }}
+      </span>
+    </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl">
       <!-- Runner Info -->
@@ -82,7 +229,7 @@ const runnerVisible = ref(false)
       <section class="bg-gray-900 rounded-xl p-6 space-y-4">
         <h2 class="text-lg font-semibold">Timer</h2>
         <div class="text-5xl font-mono font-bold text-center py-4 text-gray-400">
-          00:00:00
+          {{ timerText }}
         </div>
         <div class="flex gap-3 justify-center">
           <button
@@ -94,7 +241,7 @@ const runnerVisible = ref(false)
           </button>
           <button
             class="px-6 py-2 rounded font-medium bg-gray-700 hover:bg-gray-600"
-            @click="timer.running = false"
+            @click="resetTimer()"
           >
             Reset
           </button>
