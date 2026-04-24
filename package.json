@@ -6,15 +6,20 @@
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
-    "preview": "nuxt preview"
+    "preview": "nuxt preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "nuxt": "^3.17.2",
+    "trystero": "^0.23.1",
     "vue": "^3.5.13",
     "vue-router": "^4.5.1"
   },
   "devDependencies": {
     "@nuxtjs/tailwindcss": "^6.13.2",
-    "tailwindcss": "^3.4.17"
+    "@vue/test-utils": "^2.4.8",
+    "happy-dom": "^20.9.0",
+    "tailwindcss": "^3.4.17",
+    "vitest": "^4.1.5"
   }
 }
