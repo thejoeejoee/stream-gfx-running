@@ -43,6 +43,64 @@ onMounted(() => {
 onUnmounted(() => {
   if (tickInterval) clearInterval(tickInterval)
 })
+
+// === WebRTC Command Receiver ===
+const route = useRoute()
+const roomId = route.query.room as string | undefined
+
+if (roomId) {
+  const { onCommand, sendAck } = useRoom(roomId)
+
+  onCommand((command, messageId, _peerId) => {
+    switch (command.action) {
+      case 'runner:update':
+        if (command.name !== undefined) runner.name = command.name
+        if (command.nationality !== undefined) runner.nationality = command.nationality
+        if (command.age !== undefined) runner.age = command.age
+        if (command.pictureUrl !== undefined) runner.pictureUrl = command.pictureUrl
+        break
+      case 'runner:visible':
+        runnerVisible.value = command.visible
+        break
+      case 'timer:start':
+        timerStartedAt.value = command.startedAt
+        timerRunning.value = true
+        timerFrozenElapsed.value = 0
+        break
+      case 'timer:stop':
+        timerRunning.value = false
+        timerFrozenElapsed.value = command.elapsed
+        break
+      case 'timer:reset':
+        timerRunning.value = false
+        timerStartedAt.value = null
+        timerFrozenElapsed.value = 0
+        timerText.value = formatTime(0)
+        break
+      case 'ticker:update':
+        ticker.text = command.text
+        break
+      case 'ticker:visible':
+        ticker.visible = command.visible
+        break
+      case 'state:full':
+        runner.name = command.runner.name
+        runner.nationality = command.runner.nationality
+        runner.age = command.runner.age
+        runner.pictureUrl = command.runner.pictureUrl
+        runnerVisible.value = command.runnerVisible
+        timerRunning.value = command.timer.running
+        timerStartedAt.value = command.timer.startedAt
+        timerFrozenElapsed.value = command.timer.frozenElapsed
+        ticker.text = command.ticker.text
+        ticker.visible = command.ticker.visible
+        break
+    }
+    sendAck(messageId)
+  })
+} else {
+  console.warn('[gfx] No room parameter — running in standalone mode')
+}
 </script>
 
 <template>
